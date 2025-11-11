@@ -1,0 +1,38 @@
+services:
+  neo4j:
+    image: neo4j:5.22.0-community
+    container_name: neo4j-music-graph
+    ports:
+      - "7474:7474"   # Browser
+      - "7687:7687"   # Bolt
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_security_auth__enabled=true
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+  app:
+    build: .
+    container_name: music-graph-app
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - NEO4J_URI=bolt://neo4j:7687
+    volumes:
+      - ./dados:/app/dados:ro
+    # Por padrão roda a ingestão (pode ser sobrescrito via CLI)
+    command: ["python", "-m", "src.main"]
+
+volumes:
+  neo4j_data:
+    driver: local
